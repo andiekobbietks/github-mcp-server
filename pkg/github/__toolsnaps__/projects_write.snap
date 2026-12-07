@@ -161,7 +161,9 @@
           "update_project_view",
           "delete_project_view",
           "create_project",
-          "create_iteration_field"
+          "create_iteration_field",
+          "link_project_to_repository",
+          "create_single_select_field"
         ],
         "type": "string"
       },
@@ -188,6 +190,49 @@
       "pull_request_number": {
         "description": "The pull request number (use when item_type is 'pull_request' for 'add_project_item' method). Provide either issue_number or pull_request_number.",
         "type": "number"
+      },
+      "repository_name": {
+        "description": "Repository name to link this project to. Required for 'link_project_to_repository' method.",
+        "type": "string"
+      },
+      "repository_owner": {
+        "description": "Repository owner to link this project to. Required for 'link_project_to_repository' method.",
+        "type": "string"
+      },
+      "single_select_options": {
+        "description": "Options for 'create_single_select_field' method. Each option requires 'name'; 'color' (RED, ORANGE, YELLOW, GREEN, BLUE, PURPLE, PINK, GRAY) defaults to BLUE and 'description' defaults to empty.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "color": {
+              "description": "Option color; default BLUE",
+              "enum": [
+                "RED",
+                "ORANGE",
+                "YELLOW",
+                "GREEN",
+                "BLUE",
+                "PURPLE",
+                "PINK",
+                "GRAY"
+              ],
+              "type": "string"
+            },
+            "description": {
+              "description": "Optional option description",
+              "type": "string"
+            },
+            "name": {
+              "description": "Option name (e.g. 'Done')",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        },
+        "type": "array"
       },
       "start_date": {
         "description": "Start date in YYYY-MM-DD format. Used for 'create_project_status_update' and 'create_iteration_field' methods.",
@@ -639,6 +684,30 @@
         ],
         "type": "object"
       },
+      "linked_repository": {
+        "additionalProperties": false,
+        "properties": {
+          "linked": {
+            "type": "boolean"
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "repository_name": {
+            "type": "string"
+          },
+          "repository_owner": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "repository_owner",
+          "repository_name",
+          "linked"
+        ],
+        "type": "object"
+      },
       "method": {
         "enum": [
           "add_project_item",
@@ -650,7 +719,9 @@
           "update_project_view",
           "delete_project_view",
           "create_project",
-          "create_iteration_field"
+          "create_iteration_field",
+          "link_project_to_repository",
+          "create_single_select_field"
         ],
         "type": "string"
       },
@@ -675,6 +746,22 @@
           "number",
           "title",
           "html_url"
+        ],
+        "type": "object"
+      },
+      "single_select_field": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
         ],
         "type": "object"
       },

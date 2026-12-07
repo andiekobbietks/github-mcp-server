@@ -65,6 +65,10 @@ const (
 	projectsMethodDeleteProjectView         = "delete_project_view"
 	projectsMethodCreateProject             = "create_project"
 	projectsMethodCreateIterationField      = "create_iteration_field"
+	// Fork additions (andiekobbietks/github-mcp-server): board-building ops
+	// the upstream projects toolset does not yet expose.
+	projectsMethodLinkProjectToRepository   = "link_project_to_repository"
+	projectsMethodCreateSingleSelectField   = "create_single_select_field"
 )
 
 // GraphQL types for ProjectV2 status updates
@@ -760,6 +764,8 @@ func ProjectsWrite(t translations.TranslationHelperFunc) inventory.ServerTool {
 							projectsMethodDeleteProjectView,
 							projectsMethodCreateProject,
 							projectsMethodCreateIterationField,
+							projectsMethodLinkProjectToRepository,
+							projectsMethodCreateSingleSelectField,
 						},
 					},
 					"owner_type": {
@@ -890,6 +896,38 @@ func ProjectsWrite(t translations.TranslationHelperFunc) inventory.ServerTool {
 								},
 							},
 							Required: []string{"title", "start_date", "duration"},
+						},
+					},
+					"repository_owner": {
+						Type:        "string",
+						Description: "Repository owner to link this project to. Required for 'link_project_to_repository' method.",
+					},
+					"repository_name": {
+						Type:        "string",
+						Description: "Repository name to link this project to. Required for 'link_project_to_repository' method.",
+					},
+					"single_select_options": {
+						Type:        "array",
+						Description: "Options for 'create_single_select_field' method. Each option requires 'name'; 'color' (RED, ORANGE, YELLOW, GREEN, BLUE, PURPLE, PINK, GRAY) defaults to BLUE and 'description' defaults to empty.",
+						Items: &jsonschema.Schema{
+							Type:                 "object",
+							AdditionalProperties: &jsonschema.Schema{Not: &jsonschema.Schema{}},
+							Properties: map[string]*jsonschema.Schema{
+								"name": {
+									Type:        "string",
+									Description: "Option name (e.g. 'Done')",
+								},
+								"color": {
+									Type:        "string",
+									Description: "Option color; default BLUE",
+									Enum:        []any{"RED", "ORANGE", "YELLOW", "GREEN", "BLUE", "PURPLE", "PINK", "GRAY"},
+								},
+								"description": {
+									Type:        "string",
+									Description: "Optional option description",
+								},
+							},
+							Required: []string{"name"},
 						},
 					},
 				},
@@ -1035,6 +1073,10 @@ func ProjectsWrite(t translations.TranslationHelperFunc) inventory.ServerTool {
 				return createProjectStatusUpdate(ctx, gqlClient, owner, ownerType, projectNumber, body, status, startDate, targetDate)
 			case projectsMethodCreateIterationField:
 				return createIterationField(ctx, gqlClient, owner, ownerType, projectNumber, args)
+			case projectsMethodLinkProjectToRepository:
+				return linkProjectToRepository(ctx, gqlClient, owner, ownerType, projectNumber, args)
+			case projectsMethodCreateSingleSelectField:
+				return createSingleSelectField(ctx, gqlClient, owner, ownerType, projectNumber, args)
 			case projectsMethodCreateProjectView:
 				return createProjectView(ctx, gqlClient, args, owner, ownerType, projectNumber)
 			case projectsMethodUpdateProjectView:
@@ -2808,6 +2850,134 @@ func createIterationField(ctx context.Context, gqlClient *githubv4.Client, owner
 	}
 
 	return MarshalledTextResult(result), nil, nil
+}
+
+// linkProjectToRepository handles link_project_to_repository (fork addition).
+// Links a user/org ProjectV2 to a repository so the board appears on the
+// repository's Projects tab as well as the owner's profile tab.
+func linkProjectToRepository(ctx context.Context, gqlClient *githubv4.Client, owner, ownerType string, projectNumber int, args map[string]any) (*mcp.CallToolResult, any, error) {
+	repoOwner, err := RequiredParam[string](args, "repository_owner")
+	if err != nil {
+		return utils.NewToolResultError(err.Error()), nil, nil
+	}
+	repoName, err := RequiredParam[string](args, "repository_name")
+	if err != nil {
+		return utils.NewToolResultError(err.Error()), nil, nil
+	}
+
+	projectID, err := resolveProjectNodeID(ctx, gqlClient, owner, ownerType, projectNumber)
+	if err != nil {
+		return utils.NewToolResultError(fmt.Sprintf("failed to get project ID: %v", err)), nil, nil
+	}
+
+	var repoQuery struct {
+		Repository struct {
+			ID string
+		} `graphql:"repository(owner: $owner, name: $name)"`
+	}
+	repoVars := map[string]any{
+		"owner": githubv4.String(repoOwner),
+		"name":  githubv4.String(repoName),
+	}
+	if err := gqlClient.Query(ctx, &repoQuery, repoVars); err != nil {
+		return utils.NewToolResultError(fmt.Sprintf("failed to resolve repository %s/%s: %v", repoOwner, repoName, err)), nil, nil
+	}
+	if repoQuery.Repository.ID == "" {
+		return utils.NewToolResultError(fmt.Sprintf("repository %s/%s was not found", repoOwner, repoName)), nil, nil
+	}
+
+	var mutation struct {
+		LinkProjectV2ToRepository struct {
+			ClientMutationID *string
+		} `graphql:"linkProjectV2ToRepository(input: $input)"`
+	}
+	input := githubv4.LinkProjectV2ToRepositoryInput{
+		ProjectID:    githubv4.ID(projectID),
+		RepositoryID: githubv4.ID(repoQuery.Repository.ID),
+	}
+	if err := gqlClient.Mutate(ctx, &mutation, input, nil); err != nil {
+		return utils.NewToolResultError(fmt.Sprintf("failed to link project to repository: %v", err)), nil, nil
+	}
+
+	return MarshalledTextResult(map[string]any{
+		"project_id":       projectID,
+		"repository_owner": repoOwner,
+		"repository_name":  repoName,
+		"linked":           true,
+	}), nil, nil
+}
+
+// parseSingleSelectOptions validates single_select_options args into GraphQL inputs.
+func parseSingleSelectOptions(args map[string]any) ([]githubv4.ProjectV2SingleSelectFieldOptionInput, error) {
+	raw, ok := args["single_select_options"].([]any)
+	if !ok || len(raw) == 0 {
+		return nil, fmt.Errorf("single_select_options is required and must be a non-empty array")
+	}
+	options := make([]githubv4.ProjectV2SingleSelectFieldOptionInput, 0, len(raw))
+	for i, item := range raw {
+		optMap, ok := item.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("single_select_options[%d] must be an object", i)
+		}
+		name, _ := optMap["name"].(string)
+		if strings.TrimSpace(name) == "" {
+			return nil, fmt.Errorf("single_select_options[%d]: name is required and must be non-empty", i)
+		}
+		color := "BLUE"
+		if c, ok := optMap["color"].(string); ok && c != "" {
+			color = c
+		}
+		description, _ := optMap["description"].(string)
+		options = append(options, githubv4.ProjectV2SingleSelectFieldOptionInput{
+			Name:        githubv4.String(name),
+			Color:       githubv4.ProjectV2SingleSelectFieldOptionColor(color),
+			Description: githubv4.String(description),
+		})
+	}
+	return options, nil
+}
+
+// createSingleSelectField handles create_single_select_field (fork addition).
+func createSingleSelectField(ctx context.Context, gqlClient *githubv4.Client, owner, ownerType string, projectNumber int, args map[string]any) (*mcp.CallToolResult, any, error) {
+	fieldName, err := RequiredParam[string](args, "field_name")
+	if err != nil {
+		return utils.NewToolResultError(err.Error()), nil, nil
+	}
+	options, err := parseSingleSelectOptions(args)
+	if err != nil {
+		return utils.NewToolResultError(err.Error()), nil, nil
+	}
+
+	projectID, err := resolveProjectNodeID(ctx, gqlClient, owner, ownerType, projectNumber)
+	if err != nil {
+		return utils.NewToolResultError(fmt.Sprintf("failed to get project ID: %v", err)), nil, nil
+	}
+
+	var mutation struct {
+		CreateProjectV2Field struct {
+			ProjectV2Field struct {
+				ProjectV2SingleSelectField struct {
+					ID   string
+					Name string
+				} `graphql:"... on ProjectV2SingleSelectField"`
+			} `graphql:"projectV2Field"`
+		} `graphql:"createProjectV2Field(input: $input)"`
+	}
+	input := githubv4.CreateProjectV2FieldInput{
+		ProjectID:           githubv4.ID(projectID),
+		DataType:            githubv4.ProjectV2CustomFieldType("SINGLE_SELECT"),
+		Name:                githubv4.String(fieldName),
+		SingleSelectOptions: &options,
+	}
+	if err := gqlClient.Mutate(ctx, &mutation, input, nil); err != nil {
+		return utils.NewToolResultError(fmt.Sprintf("failed to create single-select field: %v", err)), nil, nil
+	}
+
+	field := mutation.CreateProjectV2Field.ProjectV2Field.ProjectV2SingleSelectField
+	return MarshalledTextResult(map[string]any{
+		"id":   field.ID,
+		"name": field.Name,
+	}), nil, nil
 }
 
 // getOwnerNodeID resolves a GitHub user or organization login to its GraphQL node ID.

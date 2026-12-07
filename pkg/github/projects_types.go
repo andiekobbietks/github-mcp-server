@@ -89,9 +89,18 @@ type ProjectsWriteInput struct {
 	Status            ProjectParameter[string]                   `json:"status"`
 	StartDate         ProjectParameter[string]                   `json:"start_date"`
 	TargetDate        ProjectParameter[string]                   `json:"target_date"`
-	FieldName         ProjectParameter[string]                   `json:"field_name"`
-	IterationDuration ProjectParameter[int]                      `json:"iteration_duration"`
-	Iterations        ProjectParameter[[]ProjectIterationInput]  `json:"iterations"`
+	FieldName         ProjectParameter[string]                        `json:"field_name"`
+	IterationDuration ProjectParameter[int]                           `json:"iteration_duration"`
+	Iterations        ProjectParameter[[]ProjectIterationInput]       `json:"iterations"`
+	RepositoryOwner   ProjectParameter[string]                        `json:"repository_owner"`
+	RepositoryName    ProjectParameter[string]                        `json:"repository_name"`
+	SingleSelectOptions ProjectParameter[[]ProjectSingleSelectOptionInput] `json:"single_select_options"`
+}
+
+type ProjectSingleSelectOptionInput struct {
+	Name        string `json:"name"`
+	Color       string `json:"color,omitempty"`
+	Description string `json:"description,omitempty"`
 }
 
 func (input ProjectsListInput) MarshalJSON() ([]byte, error) {
@@ -323,6 +332,20 @@ type ProjectsWriteOutput struct {
 	DeletedView    *ProjectDeletedViewOutput    `json:"deleted_view,omitempty"`
 	Project        *ProjectCreatedOutput        `json:"project,omitempty"`
 	IterationField *ProjectIterationFieldOutput `json:"iteration_field,omitempty"`
+	LinkedRepository *ProjectLinkedRepositoryOutput `json:"linked_repository,omitempty"`
+	SingleSelectField *ProjectSingleSelectFieldOutput `json:"single_select_field,omitempty"`
+}
+
+type ProjectLinkedRepositoryOutput struct {
+	ProjectID       string `json:"project_id"`
+	RepositoryOwner string `json:"repository_owner"`
+	RepositoryName  string `json:"repository_name"`
+	Linked          bool   `json:"linked"`
+}
+
+type ProjectSingleSelectFieldOutput struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 type ProjectIssueOutput struct {
@@ -408,7 +431,7 @@ func projectsGetOutputSchema() *jsonschema.Schema {
 
 func projectsWriteOutputSchema() *jsonschema.Schema {
 	schema := projectOutputSchema[ProjectsWriteOutput]()
-	schema.Properties["method"].Enum = []any{projectsMethodAddProjectItem, projectsMethodUpdateProjectItem, projectsMethodUpdateProjectItems, projectsMethodDeleteProjectItem, projectsMethodCreateProjectStatusUpdate, projectsMethodCreateProjectView, projectsMethodUpdateProjectView, projectsMethodDeleteProjectView, projectsMethodCreateProject, projectsMethodCreateIterationField}
+	schema.Properties["method"].Enum = []any{projectsMethodAddProjectItem, projectsMethodUpdateProjectItem, projectsMethodUpdateProjectItems, projectsMethodDeleteProjectItem, projectsMethodCreateProjectStatusUpdate, projectsMethodCreateProjectView, projectsMethodUpdateProjectView, projectsMethodDeleteProjectView, projectsMethodCreateProject, projectsMethodCreateIterationField, projectsMethodLinkProjectToRepository, projectsMethodCreateSingleSelectField}
 	return schema
 }
 
@@ -551,6 +574,10 @@ func decodeProjectsWriteOutput(method string, raw []byte) (*ProjectsWriteOutput,
 		return out, nil
 	case projectsMethodCreateIterationField:
 		return out, json.Unmarshal(raw, &out.IterationField)
+	case projectsMethodLinkProjectToRepository:
+		return out, json.Unmarshal(raw, &out.LinkedRepository)
+	case projectsMethodCreateSingleSelectField:
+		return out, json.Unmarshal(raw, &out.SingleSelectField)
 	default:
 		return nil, fmt.Errorf("unexpected Projects write output method %q", method)
 	}

@@ -1784,3 +1784,123 @@ func Test_ProjectsWrite_DeleteProjectView(t *testing.T) {
 		assert.Contains(t, getTextResult(t, result).Text, "failed to resolve project view: lookup failed")
 	})
 }
+
+// Fork additions: create_single_select_field and link_project_to_repository.
+
+func Test_ProjectsWrite_CreateSingleSelectField(t *testing.T) {
+	t.Parallel()
+	toolDef := ProjectsWrite(translations.NullTranslationHelper)
+
+	mockGQLClient := githubv4mock.NewMockedHTTPClient(
+		resolveProjectNodeIDOrgMatcher("octo-org", 1, "PVT_project1"),
+		githubv4mock.NewMutationMatcher(
+			struct {
+				CreateProjectV2Field struct {
+					ProjectV2Field struct {
+						ProjectV2SingleSelectField struct {
+							ID   string
+							Name string
+						} `graphql:"... on ProjectV2SingleSelectField"`
+					} `graphql:"projectV2Field"`
+				} `graphql:"createProjectV2Field(input: $input)"`
+			}{},
+			githubv4.CreateProjectV2FieldInput{
+				ProjectID:  githubv4.ID("PVT_project1"),
+				DataType:   githubv4.ProjectV2CustomFieldType("SINGLE_SELECT"),
+				Name:       githubv4.String("Phase"),
+				SingleSelectOptions: &[]githubv4.ProjectV2SingleSelectFieldOptionInput{
+					{Name: githubv4.String("Core"), Color: githubv4.ProjectV2SingleSelectFieldOptionColor("BLUE"), Description: githubv4.String("")},
+					{Name: githubv4.String("IaC"), Color: githubv4.ProjectV2SingleSelectFieldOptionColor("BLUE"), Description: githubv4.String("")},
+				},
+			},
+			nil,
+			githubv4mock.DataResponse(map[string]any{
+				"createProjectV2Field": map[string]any{
+					"projectV2Field": map[string]any{
+						"id":   "PVTF_field9",
+						"name": "Phase",
+					},
+				},
+			}),
+		),
+	)
+
+	deps := BaseDeps{
+		GQLClient: githubv4.NewClient(mockGQLClient),
+		Obsv:      stubExporters(),
+	}
+	handler := toolDef.Handler(deps)
+	request := createMCPRequest(map[string]any{
+		"method":                "create_single_select_field",
+		"owner":                 "octo-org",
+		"owner_type":            "org",
+		"project_number":        float64(1),
+		"field_name":            "Phase",
+		"single_select_options": []any{map[string]any{"name": "Core"}, map[string]any{"name": "IaC"}},
+	})
+	result, err := handler(ContextWithDeps(context.Background(), deps), &request)
+	require.NoError(t, err)
+	require.False(t, result.IsError, getTextResult(t, result).Text)
+
+	var response map[string]any
+	require.NoError(t, json.Unmarshal([]byte(getTextResult(t, result).Text), &response))
+	assert.Equal(t, "PVTF_field9", response["id"])
+	assert.Equal(t, "Phase", response["name"])
+}
+
+func Test_ProjectsWrite_LinkProjectToRepository(t *testing.T) {
+	t.Parallel()
+	toolDef := ProjectsWrite(translations.NullTranslationHelper)
+
+	mockGQLClient := githubv4mock.NewMockedHTTPClient(
+		resolveProjectNodeIDOrgMatcher("octo-org", 1, "PVT_project1"),
+		githubv4mock.NewQueryMatcher(
+			struct {
+				Repository struct {
+					ID string
+				} `graphql:"repository(owner: $owner, name: $name)"`
+			}{},
+			map[string]any{"owner": githubv4.String("octo-org"), "name": githubv4.String("repo")},
+			githubv4mock.DataResponse(map[string]any{
+				"repository": map[string]any{"id": "R_repo1"},
+			}),
+		),
+		githubv4mock.NewMutationMatcher(
+			struct {
+				LinkProjectV2ToRepository struct {
+					ClientMutationID *string
+				} `graphql:"linkProjectV2ToRepository(input: $input)"`
+			}{},
+			githubv4.LinkProjectV2ToRepositoryInput{
+				ProjectID:    githubv4.ID("PVT_project1"),
+				RepositoryID: githubv4.ID("R_repo1"),
+			},
+			nil,
+			githubv4mock.DataResponse(map[string]any{
+				"linkProjectV2ToRepository": map[string]any{"clientMutationId": nil},
+			}),
+		),
+	)
+
+	deps := BaseDeps{
+		GQLClient: githubv4.NewClient(mockGQLClient),
+		Obsv:      stubExporters(),
+	}
+	handler := toolDef.Handler(deps)
+	request := createMCPRequest(map[string]any{
+		"method":            "link_project_to_repository",
+		"owner":             "octo-org",
+		"owner_type":        "org",
+		"project_number":    float64(1),
+		"repository_owner":  "octo-org",
+		"repository_name":   "repo",
+	})
+	result, err := handler(ContextWithDeps(context.Background(), deps), &request)
+	require.NoError(t, err)
+	require.False(t, result.IsError, getTextResult(t, result).Text)
+
+	var response map[string]any
+	require.NoError(t, json.Unmarshal([]byte(getTextResult(t, result).Text), &response))
+	assert.Equal(t, true, response["linked"])
+	assert.Equal(t, "repo", response["repository_name"])
+}
