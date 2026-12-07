@@ -16,6 +16,10 @@
         "description": "The name of the iteration field (e.g. 'Sprint'). Required for 'create_iteration_field' method.",
         "type": "string"
       },
+      "field_node_id": {
+        "description": "Node ID of the single-select field to update (from list_project_fields). Required for 'update_single_select_field' method.",
+        "type": "string"
+      },
       "filter": {
         "anyOf": [
           {
@@ -163,7 +167,9 @@
           "create_project",
           "create_iteration_field",
           "link_project_to_repository",
-          "create_single_select_field"
+          "create_single_select_field",
+          "unlink_project_from_repository",
+          "update_single_select_field"
         ],
         "type": "string"
       },
@@ -196,7 +202,7 @@
         "type": "string"
       },
       "repository_owner": {
-        "description": "Repository owner to link this project to. Required for 'link_project_to_repository' method.",
+        "description": "Repository owner to link or unlink this project to/from. Required for 'link_project_to_repository' and 'unlink_project_from_repository' methods.",
         "type": "string"
       },
       "single_select_options": {
@@ -721,7 +727,9 @@
           "create_project",
           "create_iteration_field",
           "link_project_to_repository",
-          "create_single_select_field"
+          "create_single_select_field",
+          "unlink_project_from_repository",
+          "update_single_select_field"
         ],
         "type": "string"
       },

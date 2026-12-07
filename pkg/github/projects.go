@@ -69,6 +69,8 @@ const (
 	// the upstream projects toolset does not yet expose.
 	projectsMethodLinkProjectToRepository   = "link_project_to_repository"
 	projectsMethodCreateSingleSelectField   = "create_single_select_field"
+	projectsMethodUnlinkProjectFromRepository = "unlink_project_from_repository"
+	projectsMethodUpdateSingleSelectField   = "update_single_select_field"
 )
 
 // GraphQL types for ProjectV2 status updates
@@ -766,6 +768,8 @@ func ProjectsWrite(t translations.TranslationHelperFunc) inventory.ServerTool {
 							projectsMethodCreateIterationField,
 							projectsMethodLinkProjectToRepository,
 							projectsMethodCreateSingleSelectField,
+							projectsMethodUnlinkProjectFromRepository,
+							projectsMethodUpdateSingleSelectField,
 						},
 					},
 					"owner_type": {
@@ -900,7 +904,11 @@ func ProjectsWrite(t translations.TranslationHelperFunc) inventory.ServerTool {
 					},
 					"repository_owner": {
 						Type:        "string",
-						Description: "Repository owner to link this project to. Required for 'link_project_to_repository' method.",
+						Description: "Repository owner to link or unlink this project to/from. Required for 'link_project_to_repository' and 'unlink_project_from_repository' methods.",
+					},
+					"field_node_id": {
+						Type:        "string",
+						Description: "Node ID of the single-select field to update (from list_project_fields). Required for 'update_single_select_field' method.",
 					},
 					"repository_name": {
 						Type:        "string",
@@ -1077,6 +1085,10 @@ func ProjectsWrite(t translations.TranslationHelperFunc) inventory.ServerTool {
 				return linkProjectToRepository(ctx, gqlClient, owner, ownerType, projectNumber, args)
 			case projectsMethodCreateSingleSelectField:
 				return createSingleSelectField(ctx, gqlClient, owner, ownerType, projectNumber, args)
+			case projectsMethodUnlinkProjectFromRepository:
+				return unlinkProjectFromRepository(ctx, gqlClient, owner, ownerType, projectNumber, args)
+			case projectsMethodUpdateSingleSelectField:
+				return updateSingleSelectField(ctx, gqlClient, args)
 			case projectsMethodCreateProjectView:
 				return createProjectView(ctx, gqlClient, args, owner, ownerType, projectNumber)
 			case projectsMethodUpdateProjectView:
@@ -2974,6 +2986,97 @@ func createSingleSelectField(ctx context.Context, gqlClient *githubv4.Client, ow
 	}
 
 	field := mutation.CreateProjectV2Field.ProjectV2Field.ProjectV2SingleSelectField
+	return MarshalledTextResult(map[string]any{
+		"id":   field.ID,
+		"name": field.Name,
+	}), nil, nil
+}
+
+// unlinkProjectFromRepository handles unlink_project_from_repository (fork addition).
+func unlinkProjectFromRepository(ctx context.Context, gqlClient *githubv4.Client, owner, ownerType string, projectNumber int, args map[string]any) (*mcp.CallToolResult, any, error) {
+	repoOwner, err := RequiredParam[string](args, "repository_owner")
+	if err != nil {
+		return utils.NewToolResultError(err.Error()), nil, nil
+	}
+	repoName, err := RequiredParam[string](args, "repository_name")
+	if err != nil {
+		return utils.NewToolResultError(err.Error()), nil, nil
+	}
+
+	projectID, err := resolveProjectNodeID(ctx, gqlClient, owner, ownerType, projectNumber)
+	if err != nil {
+		return utils.NewToolResultError(fmt.Sprintf("failed to get project ID: %v", err)), nil, nil
+	}
+
+	var repoQuery struct {
+		Repository struct {
+			ID string
+		} `graphql:"repository(owner: $owner, name: $name)"`
+	}
+	repoVars := map[string]any{
+		"owner": githubv4.String(repoOwner),
+		"name":  githubv4.String(repoName),
+	}
+	if err := gqlClient.Query(ctx, &repoQuery, repoVars); err != nil {
+		return utils.NewToolResultError(fmt.Sprintf("failed to resolve repository %s/%s: %v", repoOwner, repoName, err)), nil, nil
+	}
+	if repoQuery.Repository.ID == "" {
+		return utils.NewToolResultError(fmt.Sprintf("repository %s/%s was not found", repoOwner, repoName)), nil, nil
+	}
+
+	var mutation struct {
+		UnlinkProjectV2FromRepository struct {
+			ClientMutationID *string
+		} `graphql:"unlinkProjectV2FromRepository(input: $input)"`
+	}
+	input := githubv4.UnlinkProjectV2FromRepositoryInput{
+		ProjectID:    githubv4.ID(projectID),
+		RepositoryID: githubv4.ID(repoQuery.Repository.ID),
+	}
+	if err := gqlClient.Mutate(ctx, &mutation, input, nil); err != nil {
+		return utils.NewToolResultError(fmt.Sprintf("failed to unlink project from repository: %v", err)), nil, nil
+	}
+
+	return MarshalledTextResult(map[string]any{
+		"project_id":       projectID,
+		"repository_owner": repoOwner,
+		"repository_name":  repoName,
+		"linked":           false,
+	}), nil, nil
+}
+
+// updateSingleSelectField handles update_single_select_field (fork addition).
+// Provided options overwrite existing options (GitHub semantics), so callers
+// should fetch current options first for partial updates.
+func updateSingleSelectField(ctx context.Context, gqlClient *githubv4.Client, args map[string]any) (*mcp.CallToolResult, any, error) {
+	fieldNodeID, err := RequiredParam[string](args, "field_node_id")
+	if err != nil {
+		return utils.NewToolResultError(err.Error()), nil, nil
+	}
+	options, err := parseSingleSelectOptions(args)
+	if err != nil {
+		return utils.NewToolResultError(err.Error()), nil, nil
+	}
+
+	var mutation struct {
+		UpdateProjectV2Field struct {
+			ProjectV2Field struct {
+				ProjectV2SingleSelectField struct {
+					ID   string
+					Name string
+				} `graphql:"... on ProjectV2SingleSelectField"`
+			} `graphql:"projectV2Field"`
+		} `graphql:"updateProjectV2Field(input: $input)"`
+	}
+	input := githubv4.UpdateProjectV2FieldInput{
+		FieldID:             githubv4.ID(fieldNodeID),
+		SingleSelectOptions: &options,
+	}
+	if err := gqlClient.Mutate(ctx, &mutation, input, nil); err != nil {
+		return utils.NewToolResultError(fmt.Sprintf("failed to update single-select field: %v", err)), nil, nil
+	}
+
+	field := mutation.UpdateProjectV2Field.ProjectV2Field.ProjectV2SingleSelectField
 	return MarshalledTextResult(map[string]any{
 		"id":   field.ID,
 		"name": field.Name,

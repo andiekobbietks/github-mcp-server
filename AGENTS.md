@@ -13,6 +13,9 @@ tests, and snapshots:
 - `projects_write` method `create_single_select_field`
   (`field_name`, `single_select_options[{name,color?,description?}]`):
   creates SINGLE_SELECT fields (Phase/SemVer-style columns).
+- `projects_write` methods `unlink_project_from_repository` and
+  `update_single_select_field` (`field_node_id`, same options shape):
+  mirror/maintenance counterparts of the two above.
 
 Do not widen scope without an ADR-style note in the commit/PR description:
 upstream coverage is broad (issues, PRs, actions, sub-issues, batch item

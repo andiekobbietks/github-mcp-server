@@ -7,12 +7,14 @@ of times** (which trips GitHub secondary rate limits).
 
 ## What this fork adds
 
-Two methods on the existing `projects_write` tool — nothing else changed:
+Four methods on the existing `projects_write` tool — nothing else changed:
 
 | Method | What it does | Upstream status |
 |---|---|---|
 | `link_project_to_repository` | Links a user/org ProjectV2 to a repository so the board shows on the repo's Projects tab **and** the owner's profile tab. Params: `repository_owner`, `repository_name` (+ `owner`, `owner_type`, `project_number`). | Missing upstream (verified in `pkg/github/projects.go` method list) |
+| `unlink_project_from_repository` | Mirror of the above: unlinks board ↔ repository. Same params. | Missing upstream |
 | `create_single_select_field` | Creates a single-select project field (e.g. `Phase`, `SemVer`) with options. Params: `field_name`, `single_select_options` (`[{name, color?, description?}]`, color defaults `BLUE`). | Missing upstream (only iteration-field creation exists) |
+| `update_single_select_field` | Replaces a single-select field's options (provided values overwrite — fetch current options first for partial updates). Params: `field_node_id`, `single_select_options`. | Missing upstream |
 
 Notably **not** added: sub-issue linking — upstream already covers it
 (consolidated sub-issue tool + granular `add_sub_issue`). Board workflows

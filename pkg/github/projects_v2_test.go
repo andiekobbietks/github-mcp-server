@@ -1904,3 +1904,115 @@ func Test_ProjectsWrite_LinkProjectToRepository(t *testing.T) {
 	assert.Equal(t, true, response["linked"])
 	assert.Equal(t, "repo", response["repository_name"])
 }
+
+func Test_ProjectsWrite_UnlinkProjectFromRepository(t *testing.T) {
+	t.Parallel()
+	toolDef := ProjectsWrite(translations.NullTranslationHelper)
+
+	mockGQLClient := githubv4mock.NewMockedHTTPClient(
+		resolveProjectNodeIDOrgMatcher("octo-org", 1, "PVT_project1"),
+		githubv4mock.NewQueryMatcher(
+			struct {
+				Repository struct {
+					ID string
+				} `graphql:"repository(owner: $owner, name: $name)"`
+			}{},
+			map[string]any{"owner": githubv4.String("octo-org"), "name": githubv4.String("repo")},
+			githubv4mock.DataResponse(map[string]any{
+				"repository": map[string]any{"id": "R_repo1"},
+			}),
+		),
+		githubv4mock.NewMutationMatcher(
+			struct {
+				UnlinkProjectV2FromRepository struct {
+					ClientMutationID *string
+				} `graphql:"unlinkProjectV2FromRepository(input: $input)"`
+			}{},
+			githubv4.UnlinkProjectV2FromRepositoryInput{
+				ProjectID:    githubv4.ID("PVT_project1"),
+				RepositoryID: githubv4.ID("R_repo1"),
+			},
+			nil,
+			githubv4mock.DataResponse(map[string]any{
+				"unlinkProjectV2FromRepository": map[string]any{"clientMutationId": nil},
+			}),
+		),
+	)
+
+	deps := BaseDeps{
+		GQLClient: githubv4.NewClient(mockGQLClient),
+		Obsv:      stubExporters(),
+	}
+	handler := toolDef.Handler(deps)
+	request := createMCPRequest(map[string]any{
+		"method":            "unlink_project_from_repository",
+		"owner":             "octo-org",
+		"owner_type":        "org",
+		"project_number":    float64(1),
+		"repository_owner":  "octo-org",
+		"repository_name":   "repo",
+	})
+	result, err := handler(ContextWithDeps(context.Background(), deps), &request)
+	require.NoError(t, err)
+	require.False(t, result.IsError, getTextResult(t, result).Text)
+
+	var response map[string]any
+	require.NoError(t, json.Unmarshal([]byte(getTextResult(t, result).Text), &response))
+	assert.Equal(t, false, response["linked"])
+}
+
+func Test_ProjectsWrite_UpdateSingleSelectField(t *testing.T) {
+	t.Parallel()
+	toolDef := ProjectsWrite(translations.NullTranslationHelper)
+
+	mockGQLClient := githubv4mock.NewMockedHTTPClient(
+		githubv4mock.NewMutationMatcher(
+			struct {
+				UpdateProjectV2Field struct {
+					ProjectV2Field struct {
+						ProjectV2SingleSelectField struct {
+							ID   string
+							Name string
+						} `graphql:"... on ProjectV2SingleSelectField"`
+					} `graphql:"projectV2Field"`
+				} `graphql:"updateProjectV2Field(input: $input)"`
+			}{},
+			githubv4.UpdateProjectV2FieldInput{
+				FieldID: githubv4.ID("PVTF_field9"),
+				SingleSelectOptions: &[]githubv4.ProjectV2SingleSelectFieldOptionInput{
+					{Name: githubv4.String("Core"), Color: githubv4.ProjectV2SingleSelectFieldOptionColor("BLUE"), Description: githubv4.String("")},
+				},
+			},
+			nil,
+			githubv4mock.DataResponse(map[string]any{
+				"updateProjectV2Field": map[string]any{
+					"projectV2Field": map[string]any{
+						"id":   "PVTF_field9",
+						"name": "Phase",
+					},
+				},
+			}),
+		),
+	)
+
+	deps := BaseDeps{
+		GQLClient: githubv4.NewClient(mockGQLClient),
+		Obsv:      stubExporters(),
+	}
+	handler := toolDef.Handler(deps)
+	request := createMCPRequest(map[string]any{
+		"method":                "update_single_select_field",
+		"owner":                 "octo-org",
+		"owner_type":            "org",
+		"project_number":        float64(1),
+		"field_node_id":         "PVTF_field9",
+		"single_select_options": []any{map[string]any{"name": "Core"}},
+	})
+	result, err := handler(ContextWithDeps(context.Background(), deps), &request)
+	require.NoError(t, err)
+	require.False(t, result.IsError, getTextResult(t, result).Text)
+
+	var response map[string]any
+	require.NoError(t, json.Unmarshal([]byte(getTextResult(t, result).Text), &response))
+	assert.Equal(t, "PVTF_field9", response["id"])
+}

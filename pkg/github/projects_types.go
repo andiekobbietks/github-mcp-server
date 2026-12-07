@@ -94,6 +94,7 @@ type ProjectsWriteInput struct {
 	Iterations        ProjectParameter[[]ProjectIterationInput]       `json:"iterations"`
 	RepositoryOwner   ProjectParameter[string]                        `json:"repository_owner"`
 	RepositoryName    ProjectParameter[string]                        `json:"repository_name"`
+	FieldNodeID       ProjectParameter[string]                        `json:"field_node_id"`
 	SingleSelectOptions ProjectParameter[[]ProjectSingleSelectOptionInput] `json:"single_select_options"`
 }
 
@@ -431,7 +432,7 @@ func projectsGetOutputSchema() *jsonschema.Schema {
 
 func projectsWriteOutputSchema() *jsonschema.Schema {
 	schema := projectOutputSchema[ProjectsWriteOutput]()
-	schema.Properties["method"].Enum = []any{projectsMethodAddProjectItem, projectsMethodUpdateProjectItem, projectsMethodUpdateProjectItems, projectsMethodDeleteProjectItem, projectsMethodCreateProjectStatusUpdate, projectsMethodCreateProjectView, projectsMethodUpdateProjectView, projectsMethodDeleteProjectView, projectsMethodCreateProject, projectsMethodCreateIterationField, projectsMethodLinkProjectToRepository, projectsMethodCreateSingleSelectField}
+	schema.Properties["method"].Enum = []any{projectsMethodAddProjectItem, projectsMethodUpdateProjectItem, projectsMethodUpdateProjectItems, projectsMethodDeleteProjectItem, projectsMethodCreateProjectStatusUpdate, projectsMethodCreateProjectView, projectsMethodUpdateProjectView, projectsMethodDeleteProjectView, projectsMethodCreateProject, projectsMethodCreateIterationField, projectsMethodLinkProjectToRepository, projectsMethodCreateSingleSelectField, projectsMethodUnlinkProjectFromRepository, projectsMethodUpdateSingleSelectField}
 	return schema
 }
 
@@ -574,9 +575,9 @@ func decodeProjectsWriteOutput(method string, raw []byte) (*ProjectsWriteOutput,
 		return out, nil
 	case projectsMethodCreateIterationField:
 		return out, json.Unmarshal(raw, &out.IterationField)
-	case projectsMethodLinkProjectToRepository:
+	case projectsMethodLinkProjectToRepository, projectsMethodUnlinkProjectFromRepository:
 		return out, json.Unmarshal(raw, &out.LinkedRepository)
-	case projectsMethodCreateSingleSelectField:
+	case projectsMethodCreateSingleSelectField, projectsMethodUpdateSingleSelectField:
 		return out, json.Unmarshal(raw, &out.SingleSelectField)
 	default:
 		return nil, fmt.Errorf("unexpected Projects write output method %q", method)
