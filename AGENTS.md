@@ -38,8 +38,9 @@ updates up to 50/call) and duplication rots.
 - **Tests:** `go test ./pkg/github/ -count=1` before pushing fork changes;
   `go build ./...` must stay green.
 
-- **Board audits:** `scripts/board_audit.py` (orphans + lockstep drift across
-  boards/repos; exit 1 on findings). Run it after bulk board edits.
+- **Board audits:** `go run ./cmd/board-audit` (orphans + lockstep drift across
+  boards/repos; exit 1 on findings). Run it after bulk board edits. Go only —
+  no Python in this repo's tooling.
 
 ## Context map
 
