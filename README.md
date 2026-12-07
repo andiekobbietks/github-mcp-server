@@ -34,6 +34,19 @@ Register the binary (or Docker image `ghcr.io/github/github-mcp-server`)
 in your MCP client with the `projects` toolset enabled. Token scopes
 needed: `project` (write), `issues`, `pull_requests` as used.
 
+## Maintainer script: board audit
+
+`scripts/board_audit.py` audits the owner's boards against repo issues:
+orphans (issues/PRs on no audited board), lockstep drift (board Status vs
+issue state), and standalone items. Exit 1 when findings exist.
+Token: `GITHUB_TOKEN`/`GITHUB_PERSONAL_ACCESS_TOKEN` env, else `gh auth token`.
+
+```powershell
+python scripts/board_audit.py --owner andiekobbietks --boards 3,4,5 `
+  --repo andiekobbietks/deep-research-sdk --repo andiekobbietks/productTsPresenterSdk `
+  --repo andiekobbietks/deep-research-browser-source --repo andiekobbietks/mailops
+```
+
 ## Syncing with upstream
 
 ```powershell
