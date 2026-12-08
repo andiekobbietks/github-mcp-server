@@ -7,7 +7,7 @@ of times** (which trips GitHub secondary rate limits).
 
 ## What this fork adds
 
-Four methods on the existing `projects_write` tool — nothing else changed:
+Five methods in the existing projects tools — nothing else changed:
 
 | Method | What it does | Upstream status |
 |---|---|---|
@@ -15,6 +15,7 @@ Four methods on the existing `projects_write` tool — nothing else changed:
 | `unlink_project_from_repository` | Mirror of the above: unlinks board ↔ repository. Same params. | Missing upstream |
 | `create_single_select_field` | Creates a single-select project field (e.g. `Phase`, `SemVer`) with options. Params: `field_name`, `single_select_options` (`[{name, color?, description?}]`, color defaults `BLUE`). | Missing upstream (only iteration-field creation exists) |
 | `update_single_select_field` | Replaces a single-select field's options (provided values overwrite — fetch current options first for partial updates). Params: `field_node_id`, `single_select_options`. | Missing upstream |
+| `list_project_linked_repositories` (`projects_list`) | Read side of link/unlink: which repositories a board is linked to. Params: `owner`, `owner_type`, `project_number` (+ pagination). | Missing upstream |
 
 Notably **not** added: sub-issue linking — upstream already covers it
 (consolidated sub-issue tool + granular `add_sub_issue`). Board workflows

@@ -16,6 +16,8 @@ tests, and snapshots:
 - `projects_write` methods `unlink_project_from_repository` and
   `update_single_select_field` (`field_node_id`, same options shape):
   mirror/maintenance counterparts of the two above.
+- `projects_list` method `list_project_linked_repositories`:
+  read side of link/unlink (which repos a board is linked to).
 
 Do not widen scope without an ADR-style note in the commit/PR description:
 upstream coverage is broad (issues, PRs, actions, sub-issues, batch item
