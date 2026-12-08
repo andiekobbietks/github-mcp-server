@@ -18,6 +18,11 @@ tests, and snapshots:
   mirror/maintenance counterparts of the two above.
 - `projects_list` method `list_project_linked_repositories`:
   read side of link/unlink (which repos a board is linked to).
+- `projects_write` method `delete_project_item` is idempotent: a 404 is only
+  an error after the project is re-read (must be readable) and the item is
+  re-read (must be absent). Already absent returns
+  `{"status":"already_absent","deleted":false,"verified":true,...}` with
+  `IsError` false.
 
 Do not widen scope without an ADR-style note in the commit/PR description:
 upstream coverage is broad (issues, PRs, actions, sub-issues, batch item
@@ -38,7 +43,9 @@ updates up to 50/call) and duplication rots.
   If upstream merges equivalent methods, delete the fork additions and
   rebase clean. The fork should shrink over time, not grow a parallel world.
 - **Tests:** `go test ./pkg/github/ -count=1` before pushing fork changes;
-  `go build ./...` must stay green.
+  `go build ./...` must stay green. Snapshot failures caused by CRLF in
+  base64 icon strings on Windows checkouts are environmental; confirm by
+  running the same test on a clean worktree before touching snapshots.
 
 - **Board audits:** `go run ./cmd/board-audit` (orphans + lockstep drift across
   boards/repos; exit 1 on findings). Run it after bulk board edits. Go only:

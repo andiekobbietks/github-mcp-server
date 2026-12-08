@@ -1657,6 +1657,17 @@ func projectItemIssueID(item *github.ProjectV2Item) (githubv4.ID, error) {
 	return githubv4.ID(content.GetIssue().GetNodeID()), nil
 }
 
+// deleteOutcome is the structured result of an idempotent project item delete.
+type deleteOutcome struct {
+	Status        string `json:"status"`
+	Deleted       bool   `json:"deleted"`
+	Verified      bool   `json:"verified"`
+	ItemID        int64  `json:"item_id"`
+	ProjectNumber int    `json:"project_number"`
+	Owner         string `json:"owner"`
+	OwnerType     string `json:"owner_type"`
+}
+
 func deleteProjectItem(ctx context.Context, client *github.Client, owner, ownerType string, projectNumber int, itemID int64) (*mcp.CallToolResult, any, error) {
 	var resp *github.Response
 	var err error
@@ -1668,6 +1679,13 @@ func deleteProjectItem(ctx context.Context, client *github.Client, owner, ownerT
 	}
 
 	if err != nil {
+		// DELETE is idempotent. A 404 can mean the item is already gone, or that
+		// the project is not readable. Only report success once absence is proven.
+		if resp != nil && resp.StatusCode == http.StatusNotFound {
+			if confirmed, result := projectItemAlreadyAbsent(ctx, client, owner, ownerType, projectNumber, itemID); confirmed {
+				return result, nil, nil
+			}
+		}
 		return ghErrors.NewGitHubAPIErrorResponse(ctx,
 			ProjectDeleteFailedError,
 			resp,
@@ -1684,6 +1702,72 @@ func deleteProjectItem(ctx context.Context, client *github.Client, owner, ownerT
 		return ghErrors.NewGitHubAPIStatusErrorResponse(ctx, ProjectDeleteFailedError, resp, body), nil, nil
 	}
 	return utils.NewToolResultText("project item successfully deleted"), nil, nil
+}
+
+// projectItemAlreadyAbsent decides whether a 404 from a delete means the item
+// is gone. A 404 alone is ambiguous because GitHub also returns it for projects
+// the token cannot read. Success requires the project to be readable and the
+// item itself to be confirmed absent.
+func projectItemAlreadyAbsent(ctx context.Context, client *github.Client, owner, ownerType string, projectNumber int, itemID int64) (bool, *mcp.CallToolResult) {
+	projectReadable := false
+	if ownerType == "org" {
+		project, resp, err := client.Projects.GetOrganizationProject(ctx, owner, projectNumber)
+		closeResponseBody(resp)
+		projectReadable = err == nil && project != nil
+	} else {
+		project, resp, err := client.Projects.GetUserProject(ctx, owner, projectNumber)
+		closeResponseBody(resp)
+		projectReadable = err == nil && project != nil
+	}
+	if !projectReadable {
+		return false, nil
+	}
+
+	itemRespStatus := 0
+	if ownerType == "org" {
+		item, resp, err := client.Projects.GetOrganizationProjectItem(ctx, owner, projectNumber, itemID, nil)
+		closeResponseBody(resp)
+		if err == nil && item != nil {
+			return false, nil
+		}
+		if resp != nil {
+			itemRespStatus = resp.StatusCode
+		}
+	} else {
+		item, resp, err := client.Projects.GetUserProjectItem(ctx, owner, projectNumber, itemID, nil)
+		closeResponseBody(resp)
+		if err == nil && item != nil {
+			return false, nil
+		}
+		if resp != nil {
+			itemRespStatus = resp.StatusCode
+		}
+	}
+	if itemRespStatus != http.StatusNotFound {
+		return false, nil
+	}
+
+	r, err := json.Marshal(deleteOutcome{
+		Status:        "already_absent",
+		Deleted:       false,
+		Verified:      true,
+		ItemID:        itemID,
+		ProjectNumber: projectNumber,
+		Owner:         owner,
+		OwnerType:     ownerType,
+	})
+	if err != nil {
+		return false, nil
+	}
+	return true, utils.NewToolResultText(string(r))
+}
+
+// closeResponseBody closes a response body when one was returned. go-github
+// already closes error bodies; closing twice is safe.
+func closeResponseBody(resp *github.Response) {
+	if resp != nil && resp.Body != nil {
+		_ = resp.Body.Close()
+	}
 }
 
 // resolveProjectNodeID resolves (owner, ownerType, projectNumber) to a project node ID via GraphQL.
