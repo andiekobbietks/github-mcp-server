@@ -1,4 +1,4 @@
-# AGENTS.md — github-mcp-server fork (andiekobbietks)
+# AGENTS.md: github-mcp-server fork (andiekobbietks)
 
 Fork of `github/github-mcp-server` (MIT). Purpose: agent-operated GitHub
 Projects boards without per-call `gh` spawns and rate-limit bursts.
@@ -36,12 +36,12 @@ updates up to 50/call) and duplication rots.
   then a clean re-run without the env var.
 - **Upstream sync:** `git fetch upstream && git rebase upstream/main`.
   If upstream merges equivalent methods, delete the fork additions and
-  rebase clean — the fork should shrink over time, not grow a parallel world.
+  rebase clean. The fork should shrink over time, not grow a parallel world.
 - **Tests:** `go test ./pkg/github/ -count=1` before pushing fork changes;
   `go build ./...` must stay green.
 
 - **Board audits:** `go run ./cmd/board-audit` (orphans + lockstep drift across
-  boards/repos; exit 1 on findings). Run it after bulk board edits. Go only —
+  boards/repos; exit 1 on findings). Run it after bulk board edits. Go only:
   no Python in this repo's tooling.
 
 ## Context map
