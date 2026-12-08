@@ -2,7 +2,7 @@
 
 *A short history of shrinking tool surface: Cloudflare, Anthropic, GitHub,
 OpenCode, and where this fork sits in it. Dates and commit references are
-measured from public history (September–December 2026 sources as noted);
+measured from public history (September to December 2026 sources as noted);
 motives are labelled as recorded vs inferred.*
 
 ## Act I: The noisy room (2025)
@@ -38,7 +38,7 @@ Same pressure, same answer, independently formalised.
 ## Act IV: GitHub consolidates (January 2026)
 
 GitHub's MCP server took a different road to the same destination.
-Projects support landed in September–October 2025 (JoannaaKL's
+Projects support landed in September to October 2025 (JoannaaKL's
 ListProjects, Projects V2 tools, fields/items, add/update/delete). Then,
 on **26 January 2026**, Matt Holloway made the design choice explicit:
 *default to consolidated actions/projects toolsets*: many operations
@@ -58,7 +58,7 @@ the third cost: not tokens alone, but **cache busts**. Every dynamic
 tool addition churned the prompt schema and invalidated caches; agents
 also wasted turns discovering obvious namespaces.
 
-- **3–4 Jul 2026** (#35232, #35361): grouped + deferred tool registration;
+- **3 to 4 Jul 2026** (#35232, #35361): grouped + deferred tool registration;
   deferred tools exposed through a synthetic `execute` tool.
 - **12 Jul 2026** (#36560): `deferred` becomes `codemode`, **default on**
   for MCP tools, with a design spec (`specs/v2/codemode.md`) tracked
@@ -89,13 +89,13 @@ one layer down.
 | Date | Who | What |
 |---|---|---|
 | Sep 2025 | Cloudflare (Varda & Pai) | “Code Mode: the better way to use MCP” : tools become a typed code API |
-| 22 Sep–Oct 2025 | GitHub (JoannaaKL) | Projects V2 tools begin (#1113, #1114, #1145, #1152) |
+| 22 Sep to Oct 2025 | GitHub (JoannaaKL) | Projects V2 tools begin (#1113, #1114, #1145, #1152) |
 | 4 Nov 2025 | Anthropic | “Code execution with MCP” : measured context savings |
 | 26 Jan 2026 | GitHub (Holloway) | Consolidated toolsets become the default; holdback flag added |
 | 4 Feb 2026 | GitHub | Non-consolidated toolsets removed |
 | Feb 2026 | Cloudflare | Code Mode MCP for its whole API (“entire API in 1000 tokens”) |
 | 17 Mar 2026 | GitHub (Morrow) | `create_project` + `create_iteration_field` methods |
-| 3–4 Jul 2026 | OpenCode (Cline) | Grouped/deferred registration; deferred tools via `execute` (#35232, #35361) |
+| 3 to 4 Jul 2026 | OpenCode (Cline) | Grouped/deferred registration; deferred tools via `execute` (#35232, #35361) |
 | 12 Jul 2026 | OpenCode (Cline) | `codemode` default-on; spec handoff (#36560, issue #36196) |
 | Oct 2026 | GitHub (Morrow) | Typed MCP tool registration foundation (#3371) |
 | 5 Dec 2026 | OpenCode (Cline) | Stateful Code Mode REPL (#68600) |

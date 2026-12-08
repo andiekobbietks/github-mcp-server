@@ -41,7 +41,7 @@ needed: `project` (write), `issues`, `pull_requests` as used.
 
 - [`docs/CODE-MODE-CONVERGENCE.md`](docs/CODE-MODE-CONVERGENCE.md): how
   Cloudflare, Anthropic, GitHub, and OpenCode converged on shrinking tool
-  surface (measured chronology, Sep 2025 – Dec 2026), and where this fork sits.
+  surface (measured chronology, Sep 2025 to Dec 2026), and where this fork sits.
 
 ## Maintainer tool: board audit (Go)
 
