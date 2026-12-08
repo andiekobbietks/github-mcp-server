@@ -36,6 +36,12 @@ Register the binary (or Docker image `ghcr.io/github/github-mcp-server`)
 in your MCP client with the `projects` toolset enabled. Token scopes
 needed: `project` (write), `issues`, `pull_requests` as used.
 
+## Further reading
+
+- [`docs/CODE-MODE-CONVERGENCE.md`](docs/CODE-MODE-CONVERGENCE.md) — how
+  Cloudflare, Anthropic, GitHub, and OpenCode converged on shrinking tool
+  surface (measured chronology, Sep 2025 – Dec 2026), and where this fork sits.
+
 ## Maintainer tool: board audit (Go)
 
 `cmd/board-audit` audits the owner's boards against repo issues:
