@@ -26,21 +26,22 @@ import (
 )
 
 const (
-	ProjectUpdateFailedError             = "failed to update a project item"
-	ProjectAddFailedError                = "failed to add a project item"
-	ProjectDeleteFailedError             = "failed to delete a project item"
-	ProjectListFailedError               = "failed to list project items"
-	ProjectStatusUpdateListFailedError   = "failed to list project status updates"
-	ProjectStatusUpdateGetFailedError    = "failed to get project status update"
-	ProjectStatusUpdateCreateFailedError = "failed to create project status update"
-	ProjectViewListFailedError           = "failed to list project views"
-	ProjectViewGetFailedError            = "failed to get project view"
-	ProjectViewCreateFailedError         = "failed to create project view"
-	ProjectViewUpdateFailedError         = "failed to update project view"
-	ProjectViewDeleteFailedError         = "failed to delete project view"
-	ProjectResolveIDFailedError          = "failed to resolve project ID"
-	MaxProjectsPerPage                   = 50
-	maxProjectItemsPerBatch              = 50
+	ProjectUpdateFailedError                 = "failed to update a project item"
+	ProjectAddFailedError                    = "failed to add a project item"
+	ProjectDeleteFailedError                 = "failed to delete a project item"
+	ProjectListFailedError                   = "failed to list project items"
+	ProjectStatusUpdateListFailedError       = "failed to list project status updates"
+	ProjectStatusUpdateGetFailedError        = "failed to get project status update"
+	ProjectStatusUpdateCreateFailedError     = "failed to create project status update"
+	ProjectViewListFailedError               = "failed to list project views"
+	ProjectViewGetFailedError                = "failed to get project view"
+	ProjectViewCreateFailedError             = "failed to create project view"
+	ProjectViewUpdateFailedError             = "failed to update project view"
+	ProjectViewDeleteFailedError             = "failed to delete project view"
+	ProjectLinkedRepositoriesListFailedError = "failed to list project linked repositories"
+	ProjectResolveIDFailedError              = "failed to resolve project ID"
+	MaxProjectsPerPage                       = 50
+	maxProjectItemsPerBatch                  = 50
 )
 
 // Method constants for consolidated project tools
@@ -59,18 +60,20 @@ const (
 	projectsMethodGetProjectStatusUpdate    = "get_project_status_update"
 	projectsMethodCreateProjectStatusUpdate = "create_project_status_update"
 	projectsMethodListProjectViews          = "list_project_views"
-	projectsMethodGetProjectView            = "get_project_view"
-	projectsMethodCreateProjectView         = "create_project_view"
-	projectsMethodUpdateProjectView         = "update_project_view"
-	projectsMethodDeleteProjectView         = "delete_project_view"
-	projectsMethodCreateProject             = "create_project"
-	projectsMethodCreateIterationField      = "create_iteration_field"
+	// Fork addition: read side of link_project_to_repository (mounted repos).
+	projectsMethodListProjectLinkedRepositories = "list_project_linked_repositories"
+	projectsMethodGetProjectView                = "get_project_view"
+	projectsMethodCreateProjectView             = "create_project_view"
+	projectsMethodUpdateProjectView             = "update_project_view"
+	projectsMethodDeleteProjectView             = "delete_project_view"
+	projectsMethodCreateProject                 = "create_project"
+	projectsMethodCreateIterationField          = "create_iteration_field"
 	// Fork additions (andiekobbietks/github-mcp-server): board-building ops
 	// the upstream projects toolset does not yet expose.
-	projectsMethodLinkProjectToRepository   = "link_project_to_repository"
-	projectsMethodCreateSingleSelectField   = "create_single_select_field"
+	projectsMethodLinkProjectToRepository     = "link_project_to_repository"
+	projectsMethodCreateSingleSelectField     = "create_single_select_field"
 	projectsMethodUnlinkProjectFromRepository = "unlink_project_from_repository"
-	projectsMethodUpdateSingleSelectField   = "update_single_select_field"
+	projectsMethodUpdateSingleSelectField     = "update_single_select_field"
 )
 
 // GraphQL types for ProjectV2 status updates
@@ -184,6 +187,33 @@ type projectViewsUserQuery struct {
 type projectViewsOrgQuery struct {
 	Organization struct {
 		ProjectV2 projectViewsProject `graphql:"projectV2(number: $projectNumber)"`
+	} `graphql:"organization(login: $owner)"`
+}
+
+type projectLinkedRepositoryNode struct {
+	NameWithOwner githubv4.String
+}
+
+type projectLinkedRepositoriesConnection struct {
+	Nodes    []projectLinkedRepositoryNode
+	PageInfo PageInfoFragment
+}
+
+type projectLinkedRepositoriesProject struct {
+	ID           githubv4.ID
+	Public       githubv4.Boolean
+	Repositories projectLinkedRepositoriesConnection `graphql:"repositories(first: $first, after: $after, last: $last, before: $before)"`
+}
+
+type projectLinkedRepositoriesUserQuery struct {
+	User struct {
+		ProjectV2 projectLinkedRepositoriesProject `graphql:"projectV2(number: $projectNumber)"`
+	} `graphql:"user(login: $owner)"`
+}
+
+type projectLinkedRepositoriesOrgQuery struct {
+	Organization struct {
+		ProjectV2 projectLinkedRepositoriesProject `graphql:"projectV2(number: $projectNumber)"`
 	} `graphql:"organization(login: $owner)"`
 }
 
@@ -315,6 +345,7 @@ Use this tool to list projects for a user or organization, or list project field
 							projectsMethodListProjectItems,
 							projectsMethodListProjectStatusUpdates,
 							projectsMethodListProjectViews,
+							projectsMethodListProjectLinkedRepositories,
 						},
 					},
 					"owner_type": {
@@ -328,7 +359,7 @@ Use this tool to list projects for a user or organization, or list project field
 					},
 					"project_number": {
 						Type:        "number",
-						Description: "The project's number. Required for 'list_project_fields', 'list_project_items', 'list_project_views', and 'list_project_status_updates' methods.",
+						Description: "The project's number. Required for 'list_project_fields', 'list_project_items', 'list_project_views', 'list_project_linked_repositories', and 'list_project_status_updates' methods.",
 					},
 					"query": {
 						Type:        "string",
@@ -392,7 +423,7 @@ Use this tool to list projects for a user or organization, or list project field
 				result, visibilities, payload, err := listProjects(ctx, client, args, owner, ownerType)
 				result = attachJoinedIFCLabel(ctx, deps, result, visibilities, ifc.LabelProjectList)
 				return result, payload, err
-			case projectsMethodListProjectFields, projectsMethodListProjectItems, projectsMethodListProjectStatusUpdates, projectsMethodListProjectViews:
+			case projectsMethodListProjectFields, projectsMethodListProjectItems, projectsMethodListProjectStatusUpdates, projectsMethodListProjectViews, projectsMethodListProjectLinkedRepositories:
 				// All other methods require project_number and ownerType detection
 				projectNumber, err := RequiredInt(args, "project_number")
 				if err != nil {
@@ -442,6 +473,14 @@ Use this tool to list projects for a user or organization, or list project field
 						return utils.NewToolResultError(err.Error()), nil, nil
 					}
 					result, isPrivate, payload, err := listProjectViews(ctx, gqlClient, args, owner, ownerType)
+					result = attachStaticIFCLabel(ctx, deps, result, ifc.LabelProjectContent(isPrivate))
+					return result, payload, err
+				case projectsMethodListProjectLinkedRepositories:
+					gqlClient, err := deps.GetGQLClient(ctx)
+					if err != nil {
+						return utils.NewToolResultError(err.Error()), nil, nil
+					}
+					result, isPrivate, payload, err := listProjectLinkedRepositories(ctx, gqlClient, args, owner, ownerType)
 					result = attachStaticIFCLabel(ctx, deps, result, ifc.LabelProjectContent(isPrivate))
 					return result, payload, err
 				default:
@@ -2065,6 +2104,98 @@ func listProjectViews(ctx context.Context, gqlClient *githubv4.Client, args map[
 			"hasPreviousPage": project.Views.PageInfo.HasPreviousPage,
 			"nextCursor":      string(project.Views.PageInfo.EndCursor),
 			"prevCursor":      string(project.Views.PageInfo.StartCursor),
+		},
+	}
+	result, err := json.Marshal(response)
+	if err != nil {
+		return nil, false, nil, fmt.Errorf("failed to marshal response: %w", err)
+	}
+	return utils.NewToolResultText(string(result)), !bool(project.Public), nil, nil
+}
+
+// listProjectLinkedRepositories handles list_project_linked_repositories
+// (fork addition). Read side of link_project_to_repository: returns the
+// repositories a ProjectV2 is linked (mounted) to, via the GraphQL
+// `repositories` connection on ProjectV2.
+func listProjectLinkedRepositories(ctx context.Context, gqlClient *githubv4.Client, args map[string]any, owner, ownerType string) (*mcp.CallToolResult, bool, any, error) {
+	if ownerType != "user" && ownerType != "org" {
+		return utils.NewToolResultError(fmt.Sprintf("invalid owner_type %q: must be \"user\" or \"org\"", ownerType)), false, nil, nil
+	}
+
+	projectNumber, err := RequiredInt(args, "project_number")
+	if err != nil {
+		return utils.NewToolResultError(err.Error()), false, nil, nil
+	}
+	perPage, err := optionalProjectsPerPage(args)
+	if err != nil {
+		return utils.NewToolResultError(err.Error()), false, nil, nil
+	}
+	if perPage < 1 || perPage > MaxProjectsPerPage {
+		perPage = MaxProjectsPerPage
+	}
+	after, err := OptionalParam[string](args, "after")
+	if err != nil {
+		return utils.NewToolResultError(err.Error()), false, nil, nil
+	}
+	before, err := OptionalParam[string](args, "before")
+	if err != nil {
+		return utils.NewToolResultError(err.Error()), false, nil, nil
+	}
+	if after != "" && before != "" {
+		return utils.NewToolResultError("provide either 'after' or 'before', not both"), false, nil, nil
+	}
+
+	vars := map[string]any{
+		"owner":         githubv4.String(owner),
+		"projectNumber": githubv4.Int(int32(projectNumber)), //nolint:gosec // Project numbers are small integers
+		"first":         (*githubv4.Int)(nil),
+		"after":         (*githubv4.String)(nil),
+		"last":          (*githubv4.Int)(nil),
+		"before":        (*githubv4.String)(nil),
+	}
+	if before != "" {
+		last := githubv4.Int(int32(perPage)) //nolint:gosec // Per-page is bounded by MaxProjectsPerPage
+		cursor := githubv4.String(before)
+		vars["last"] = &last
+		vars["before"] = &cursor
+	} else {
+		first := githubv4.Int(int32(perPage)) //nolint:gosec // Per-page is bounded by MaxProjectsPerPage
+		vars["first"] = &first
+		if after != "" {
+			cursor := githubv4.String(after)
+			vars["after"] = &cursor
+		}
+	}
+
+	var project projectLinkedRepositoriesProject
+	if ownerType == "org" {
+		var query projectLinkedRepositoriesOrgQuery
+		if err := gqlClient.Query(ctx, &query, vars); err != nil {
+			return utils.NewToolResultError(fmt.Sprintf("%s: %v", ProjectLinkedRepositoriesListFailedError, err)), false, nil, nil
+		}
+		project = query.Organization.ProjectV2
+	} else {
+		var query projectLinkedRepositoriesUserQuery
+		if err := gqlClient.Query(ctx, &query, vars); err != nil {
+			return utils.NewToolResultError(fmt.Sprintf("%s: %v", ProjectLinkedRepositoriesListFailedError, err)), false, nil, nil
+		}
+		project = query.User.ProjectV2
+	}
+	if project.ID == nil || project.ID == "" {
+		return utils.NewToolResultError(fmt.Sprintf("%s: project was not found", ProjectLinkedRepositoriesListFailedError)), false, nil, nil
+	}
+
+	repositories := make([]string, 0, len(project.Repositories.Nodes))
+	for _, node := range project.Repositories.Nodes {
+		repositories = append(repositories, string(node.NameWithOwner))
+	}
+	response := map[string]any{
+		"repositories": repositories,
+		"pageInfo": map[string]any{
+			"hasNextPage":     project.Repositories.PageInfo.HasNextPage,
+			"hasPreviousPage": project.Repositories.PageInfo.HasPreviousPage,
+			"nextCursor":      string(project.Repositories.PageInfo.EndCursor),
+			"prevCursor":      string(project.Repositories.PageInfo.StartCursor),
 		},
 	}
 	result, err := json.Marshal(response)

@@ -66,35 +66,35 @@ type ProjectsGetInput struct {
 }
 
 type ProjectsWriteInput struct {
-	Method            ProjectParameter[string]                   `json:"method"`
-	Owner             ProjectParameter[string]                   `json:"owner"`
-	OwnerType         ProjectParameter[string]                   `json:"owner_type"`
-	ProjectNumber     ProjectParameter[int]                      `json:"project_number"`
-	Title             ProjectParameter[string]                   `json:"title"`
-	ViewID            ProjectParameter[string]                   `json:"view_id"`
-	Name              ProjectParameter[string]                   `json:"name"`
-	Layout            ProjectParameter[string]                   `json:"layout"`
-	Filter            ProjectParameter[*string]                  `json:"filter"`
-	VisibleFields     ProjectParameter[[]string]                 `json:"visible_fields"`
-	VisibleFieldNames ProjectParameter[[]string]                 `json:"visible_field_names"`
-	ItemID            ProjectParameter[int64]                    `json:"item_id"`
-	ItemType          ProjectParameter[string]                   `json:"item_type"`
-	ItemOwner         ProjectParameter[string]                   `json:"item_owner"`
-	ItemRepo          ProjectParameter[string]                   `json:"item_repo"`
-	IssueNumber       ProjectParameter[int]                      `json:"issue_number"`
-	PullRequestNumber ProjectParameter[int]                      `json:"pull_request_number"`
-	UpdatedField      ProjectParameter[ProjectUpdatedFieldInput] `json:"updated_field"`
-	Items             ProjectParameter[[]ProjectItemReference]   `json:"items"`
-	Body              ProjectParameter[string]                   `json:"body"`
-	Status            ProjectParameter[string]                   `json:"status"`
-	StartDate         ProjectParameter[string]                   `json:"start_date"`
-	TargetDate        ProjectParameter[string]                   `json:"target_date"`
-	FieldName         ProjectParameter[string]                        `json:"field_name"`
-	IterationDuration ProjectParameter[int]                           `json:"iteration_duration"`
-	Iterations        ProjectParameter[[]ProjectIterationInput]       `json:"iterations"`
-	RepositoryOwner   ProjectParameter[string]                        `json:"repository_owner"`
-	RepositoryName    ProjectParameter[string]                        `json:"repository_name"`
-	FieldNodeID       ProjectParameter[string]                        `json:"field_node_id"`
+	Method              ProjectParameter[string]                           `json:"method"`
+	Owner               ProjectParameter[string]                           `json:"owner"`
+	OwnerType           ProjectParameter[string]                           `json:"owner_type"`
+	ProjectNumber       ProjectParameter[int]                              `json:"project_number"`
+	Title               ProjectParameter[string]                           `json:"title"`
+	ViewID              ProjectParameter[string]                           `json:"view_id"`
+	Name                ProjectParameter[string]                           `json:"name"`
+	Layout              ProjectParameter[string]                           `json:"layout"`
+	Filter              ProjectParameter[*string]                          `json:"filter"`
+	VisibleFields       ProjectParameter[[]string]                         `json:"visible_fields"`
+	VisibleFieldNames   ProjectParameter[[]string]                         `json:"visible_field_names"`
+	ItemID              ProjectParameter[int64]                            `json:"item_id"`
+	ItemType            ProjectParameter[string]                           `json:"item_type"`
+	ItemOwner           ProjectParameter[string]                           `json:"item_owner"`
+	ItemRepo            ProjectParameter[string]                           `json:"item_repo"`
+	IssueNumber         ProjectParameter[int]                              `json:"issue_number"`
+	PullRequestNumber   ProjectParameter[int]                              `json:"pull_request_number"`
+	UpdatedField        ProjectParameter[ProjectUpdatedFieldInput]         `json:"updated_field"`
+	Items               ProjectParameter[[]ProjectItemReference]           `json:"items"`
+	Body                ProjectParameter[string]                           `json:"body"`
+	Status              ProjectParameter[string]                           `json:"status"`
+	StartDate           ProjectParameter[string]                           `json:"start_date"`
+	TargetDate          ProjectParameter[string]                           `json:"target_date"`
+	FieldName           ProjectParameter[string]                           `json:"field_name"`
+	IterationDuration   ProjectParameter[int]                              `json:"iteration_duration"`
+	Iterations          ProjectParameter[[]ProjectIterationInput]          `json:"iterations"`
+	RepositoryOwner     ProjectParameter[string]                           `json:"repository_owner"`
+	RepositoryName      ProjectParameter[string]                           `json:"repository_name"`
+	FieldNodeID         ProjectParameter[string]                           `json:"field_node_id"`
 	SingleSelectOptions ProjectParameter[[]ProjectSingleSelectOptionInput] `json:"single_select_options"`
 }
 
@@ -213,12 +213,13 @@ func (p ProjectParameter[T]) argumentJSON() (json.RawMessage, error) {
 }
 
 type ProjectsListOutput struct {
-	Method        string                         `json:"method"`
-	Projects      *ProjectListOutput             `json:"projects,omitempty"`
-	Fields        *ProjectFieldListOutput        `json:"fields,omitempty"`
-	Items         *ProjectItemListOutput         `json:"items,omitempty"`
-	StatusUpdates *ProjectStatusUpdateListOutput `json:"status_updates,omitempty"`
-	Views         *ProjectViewListOutput         `json:"views,omitempty"`
+	Method             string                             `json:"method"`
+	Projects           *ProjectListOutput                 `json:"projects,omitempty"`
+	Fields             *ProjectFieldListOutput            `json:"fields,omitempty"`
+	Items              *ProjectItemListOutput             `json:"items,omitempty"`
+	StatusUpdates      *ProjectStatusUpdateListOutput     `json:"status_updates,omitempty"`
+	Views              *ProjectViewListOutput             `json:"views,omitempty"`
+	LinkedRepositories *ProjectLinkedRepositoryListOutput `json:"linked_repositories,omitempty"`
 }
 
 type ProjectListOutput struct {
@@ -284,6 +285,15 @@ type ProjectViewListOutput struct {
 	PageInfo ProjectGraphQLPageInfo `json:"pageInfo"`
 }
 
+// ProjectLinkedRepositoryListOutput is the decoded output of
+// list_project_linked_repositories (fork addition). Repositories are
+// `nameWithOwner` strings (e.g. "octo-org/repo-one") — the read side of
+// link_project_to_repository / unlink_project_from_repository.
+type ProjectLinkedRepositoryListOutput struct {
+	Repositories []string               `json:"repositories"`
+	PageInfo     ProjectGraphQLPageInfo `json:"pageInfo"`
+}
+
 type ProjectGraphQLPageInfo struct {
 	HasNextPage     bool   `json:"hasNextPage"`
 	HasPreviousPage bool   `json:"hasPreviousPage"`
@@ -322,18 +332,18 @@ type ProjectFieldValueOutput struct {
 }
 
 type ProjectsWriteOutput struct {
-	Method         string                       `json:"method"`
-	Added          *ProjectAddedItemOutput      `json:"added,omitempty"`
-	Item           *ProjectItemOutput           `json:"item,omitempty"`
-	IssueFields    *ProjectIssueOutput          `json:"issue_fields,omitempty"`
-	Batch          *ProjectBatchOutput          `json:"batch,omitempty"`
-	DeletedItem    *RepositoryMessageOutput     `json:"deleted_item,omitempty"`
-	StatusUpdate   *MinimalProjectStatusUpdate  `json:"status_update,omitempty"`
-	View           *MinimalProjectView          `json:"view,omitempty"`
-	DeletedView    *ProjectDeletedViewOutput    `json:"deleted_view,omitempty"`
-	Project        *ProjectCreatedOutput        `json:"project,omitempty"`
-	IterationField *ProjectIterationFieldOutput `json:"iteration_field,omitempty"`
-	LinkedRepository *ProjectLinkedRepositoryOutput `json:"linked_repository,omitempty"`
+	Method            string                          `json:"method"`
+	Added             *ProjectAddedItemOutput         `json:"added,omitempty"`
+	Item              *ProjectItemOutput              `json:"item,omitempty"`
+	IssueFields       *ProjectIssueOutput             `json:"issue_fields,omitempty"`
+	Batch             *ProjectBatchOutput             `json:"batch,omitempty"`
+	DeletedItem       *RepositoryMessageOutput        `json:"deleted_item,omitempty"`
+	StatusUpdate      *MinimalProjectStatusUpdate     `json:"status_update,omitempty"`
+	View              *MinimalProjectView             `json:"view,omitempty"`
+	DeletedView       *ProjectDeletedViewOutput       `json:"deleted_view,omitempty"`
+	Project           *ProjectCreatedOutput           `json:"project,omitempty"`
+	IterationField    *ProjectIterationFieldOutput    `json:"iteration_field,omitempty"`
+	LinkedRepository  *ProjectLinkedRepositoryOutput  `json:"linked_repository,omitempty"`
 	SingleSelectField *ProjectSingleSelectFieldOutput `json:"single_select_field,omitempty"`
 }
 
@@ -420,7 +430,7 @@ type ProjectResolutionCandidate struct {
 
 func projectsListOutputSchema() *jsonschema.Schema {
 	schema := projectOutputSchema[ProjectsListOutput]()
-	schema.Properties["method"].Enum = []any{projectsMethodListProjects, projectsMethodListProjectFields, projectsMethodListProjectItems, projectsMethodListProjectStatusUpdates, projectsMethodListProjectViews}
+	schema.Properties["method"].Enum = []any{projectsMethodListProjects, projectsMethodListProjectFields, projectsMethodListProjectItems, projectsMethodListProjectStatusUpdates, projectsMethodListProjectViews, projectsMethodListProjectLinkedRepositories}
 	return schema
 }
 
@@ -503,6 +513,8 @@ func decodeProjectsListOutput(method string, raw []byte) (*ProjectsListOutput, e
 		return out, json.Unmarshal(raw, &out.StatusUpdates)
 	case projectsMethodListProjectViews:
 		return out, json.Unmarshal(raw, &out.Views)
+	case projectsMethodListProjectLinkedRepositories:
+		return out, json.Unmarshal(raw, &out.LinkedRepositories)
 	default:
 		return nil, fmt.Errorf("unexpected Projects list output method %q", method)
 	}

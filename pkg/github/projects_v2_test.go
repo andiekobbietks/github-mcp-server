@@ -745,6 +745,95 @@ func Test_ProjectsList_ListProjectViews(t *testing.T) {
 	})
 }
 
+func Test_ProjectsList_ListProjectLinkedRepositories(t *testing.T) {
+	toolDef := ProjectsList(translations.NullTranslationHelper)
+
+	t.Run("lists user project linked repositories with forward pagination", func(t *testing.T) {
+		first := githubv4.Int(2)
+		after := githubv4.String("after-cursor")
+		matcher := githubv4mock.NewQueryMatcher(
+			projectLinkedRepositoriesUserQuery{},
+			map[string]any{
+				"owner":         githubv4.String("octocat"),
+				"projectNumber": githubv4.Int(3),
+				"first":         &first,
+				"after":         &after,
+				"last":          (*githubv4.Int)(nil),
+				"before":        (*githubv4.String)(nil),
+			},
+			githubv4mock.DataResponse(map[string]any{
+				"user": map[string]any{
+					"projectV2": map[string]any{
+						"id":     "PVT_project3",
+						"public": false,
+						"repositories": map[string]any{
+							"nodes": []map[string]any{
+								{"nameWithOwner": "octo-org/repo-one"},
+								{"nameWithOwner": "octo-org/repo-two"},
+							},
+							"pageInfo": map[string]any{
+								"hasNextPage":     true,
+								"hasPreviousPage": false,
+								"startCursor":     "start-cursor",
+								"endCursor":       "end-cursor",
+							},
+						},
+					},
+				},
+			}),
+		)
+		matcher.Variables["first"] = first
+		matcher.Variables["after"] = after
+		gqlClient := githubv4mock.NewMockedHTTPClient(matcher)
+		deps := BaseDeps{
+			Client:    mustNewGHClient(t, MockHTTPClientWithHandlers(map[string]http.HandlerFunc{})),
+			GQLClient: githubv4.NewClient(gqlClient),
+		}
+		handler := toolDef.Handler(deps)
+		request := createMCPRequest(map[string]any{
+			"method":         "list_project_linked_repositories",
+			"owner":          "octocat",
+			"owner_type":     "user",
+			"project_number": float64(3),
+			"per_page":       float64(2),
+			"after":          "after-cursor",
+		})
+
+		result, err := handler(ContextWithDeps(context.Background(), deps), &request)
+		require.NoError(t, err)
+		require.False(t, result.IsError, getTextResult(t, result).Text)
+
+		var response struct {
+			Repositories []string       `json:"repositories"`
+			PageInfo     map[string]any `json:"pageInfo"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(getTextResult(t, result).Text), &response))
+		assert.Equal(t, []string{"octo-org/repo-one", "octo-org/repo-two"}, response.Repositories)
+		assert.Equal(t, "end-cursor", response.PageInfo["nextCursor"])
+	})
+
+	t.Run("rejects conflicting cursors", func(t *testing.T) {
+		deps := BaseDeps{
+			Client:    mustNewGHClient(t, MockHTTPClientWithHandlers(map[string]http.HandlerFunc{})),
+			GQLClient: githubv4.NewClient(githubv4mock.NewMockedHTTPClient()),
+		}
+		handler := toolDef.Handler(deps)
+		request := createMCPRequest(map[string]any{
+			"method":         "list_project_linked_repositories",
+			"owner":          "octocat",
+			"owner_type":     "user",
+			"project_number": float64(3),
+			"after":          "a",
+			"before":         "b",
+		})
+
+		result, err := handler(ContextWithDeps(context.Background(), deps), &request)
+		require.NoError(t, err)
+		require.True(t, result.IsError)
+		assert.Contains(t, getTextResult(t, result).Text, "provide either 'after' or 'before'")
+	})
+}
+
 func Test_ProjectsGet_GetProjectView(t *testing.T) {
 	toolDef := ProjectsGet(translations.NullTranslationHelper)
 
@@ -1805,9 +1894,9 @@ func Test_ProjectsWrite_CreateSingleSelectField(t *testing.T) {
 				} `graphql:"createProjectV2Field(input: $input)"`
 			}{},
 			githubv4.CreateProjectV2FieldInput{
-				ProjectID:  githubv4.ID("PVT_project1"),
-				DataType:   githubv4.ProjectV2CustomFieldType("SINGLE_SELECT"),
-				Name:       githubv4.String("Phase"),
+				ProjectID: githubv4.ID("PVT_project1"),
+				DataType:  githubv4.ProjectV2CustomFieldType("SINGLE_SELECT"),
+				Name:      githubv4.String("Phase"),
 				SingleSelectOptions: &[]githubv4.ProjectV2SingleSelectFieldOptionInput{
 					{Name: githubv4.String("Core"), Color: githubv4.ProjectV2SingleSelectFieldOptionColor("BLUE"), Description: githubv4.String("")},
 					{Name: githubv4.String("IaC"), Color: githubv4.ProjectV2SingleSelectFieldOptionColor("BLUE"), Description: githubv4.String("")},
@@ -1888,12 +1977,12 @@ func Test_ProjectsWrite_LinkProjectToRepository(t *testing.T) {
 	}
 	handler := toolDef.Handler(deps)
 	request := createMCPRequest(map[string]any{
-		"method":            "link_project_to_repository",
-		"owner":             "octo-org",
-		"owner_type":        "org",
-		"project_number":    float64(1),
-		"repository_owner":  "octo-org",
-		"repository_name":   "repo",
+		"method":           "link_project_to_repository",
+		"owner":            "octo-org",
+		"owner_type":       "org",
+		"project_number":   float64(1),
+		"repository_owner": "octo-org",
+		"repository_name":  "repo",
 	})
 	result, err := handler(ContextWithDeps(context.Background(), deps), &request)
 	require.NoError(t, err)
@@ -1945,12 +2034,12 @@ func Test_ProjectsWrite_UnlinkProjectFromRepository(t *testing.T) {
 	}
 	handler := toolDef.Handler(deps)
 	request := createMCPRequest(map[string]any{
-		"method":            "unlink_project_from_repository",
-		"owner":             "octo-org",
-		"owner_type":        "org",
-		"project_number":    float64(1),
-		"repository_owner":  "octo-org",
-		"repository_name":   "repo",
+		"method":           "unlink_project_from_repository",
+		"owner":            "octo-org",
+		"owner_type":       "org",
+		"project_number":   float64(1),
+		"repository_owner": "octo-org",
+		"repository_name":  "repo",
 	})
 	result, err := handler(ContextWithDeps(context.Background(), deps), &request)
 	require.NoError(t, err)

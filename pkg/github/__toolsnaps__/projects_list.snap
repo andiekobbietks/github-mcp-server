@@ -36,7 +36,8 @@
           "list_project_fields",
           "list_project_items",
           "list_project_status_updates",
-          "list_project_views"
+          "list_project_views",
+          "list_project_linked_repositories"
         ],
         "type": "string"
       },
@@ -57,7 +58,7 @@
         "type": "number"
       },
       "project_number": {
-        "description": "The project's number. Required for 'list_project_fields', 'list_project_items', 'list_project_views', and 'list_project_status_updates' methods.",
+        "description": "The project's number. Required for 'list_project_fields', 'list_project_items', 'list_project_views', 'list_project_linked_repositories', and 'list_project_status_updates' methods.",
         "type": "number"
       },
       "query": {
@@ -389,13 +390,57 @@
         ],
         "type": "object"
       },
+      "linked_repositories": {
+        "additionalProperties": false,
+        "properties": {
+          "pageInfo": {
+            "additionalProperties": false,
+            "properties": {
+              "hasNextPage": {
+                "type": "boolean"
+              },
+              "hasPreviousPage": {
+                "type": "boolean"
+              },
+              "nextCursor": {
+                "type": "string"
+              },
+              "prevCursor": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "hasNextPage",
+              "hasPreviousPage",
+              "nextCursor",
+              "prevCursor"
+            ],
+            "type": "object"
+          },
+          "repositories": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          }
+        },
+        "required": [
+          "repositories",
+          "pageInfo"
+        ],
+        "type": "object"
+      },
       "method": {
         "enum": [
           "list_projects",
           "list_project_fields",
           "list_project_items",
           "list_project_status_updates",
-          "list_project_views"
+          "list_project_views",
+          "list_project_linked_repositories"
         ],
         "type": "string"
       },
